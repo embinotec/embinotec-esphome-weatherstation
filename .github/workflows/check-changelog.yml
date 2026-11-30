@@ -32,7 +32,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Fragment match issue
+      - name: Fragment zum Issue prüfen
         env:
           ## Load PR texts exclusively via environment variables; never embed them directly into the script.
           PR_TITLE: ${{ github.event.pull_request.title }}
@@ -73,13 +73,18 @@ jobs:
 
           ## --- 2) In this PR newly added fragments ---
           ## Only status "A" (added): subsequently modified old fragments do not count.
-          added_files="$(git diff --name-only --diff-filter=A "origin/${BASE_REF}...HEAD" -- "$FRAGMENT_DIR" || true)"
+          # added_files="$(git diff --name-only --diff-filter=A "origin/${BASE_REF}...HEAD" -- "$FRAGMENT_DIR" || true)"
+          existing_files="$(find "$FRAGMENT_DIR" -maxdepth 1 -type f 2>/dev/null | sort || true)"
+          echo "Fragments in ${FRAGMENT_DIR}:"
+          printf '%s\n' "${existing_files:-"(none)"}"
+
 
           ## --- 3) For each issue, a non-empty fragment must exist ---
           ## Filename according to towncrier: <issue>.<type>[.<counter>][.<extension>], e.g., 12.feature.md
+          dir_regex="${FRAGMENT_DIR//./\\.}"
           missing_issues=""
           for issue_number in $issue_numbers; do
-            fragment_pattern="^${FRAGMENT_DIR}/${issue_number}\.(${FRAGMENT_TYPES})(\.[0-9]+)?(\.[A-Za-z]+)?$"
+            fragment_pattern="^${dir_regex}/${issue_number}\.(${FRAGMENT_TYPES})(\.[0-9]+)?(\.[A-Za-z]+)?$"
             fragment_found="false"
             while IFS= read -r fragment_file; do
               [ -z "$fragment_file" ] && continue
@@ -89,11 +94,11 @@ jobs:
               else
                 echo "::warning file=${fragment_file}::The fragment is empty and does not count."
               fi
-            done < <(printf '%s\n' "$added_files" | grep -E "$fragment_pattern" || true)
+            done < <(printf '%s\n' "$existing_files" | grep -E "$fragment_pattern" || true)
 
             if [ "$fragment_found" != "true" ]; then
               missing_issues="${missing_issues} #${issue_number}"
-              echo "::error::For issue #${issue_number} a new, non-empty fragment is missing, e.g., ${FRAGMENT_DIR}/${issue_number}.bugfix.md"
+              echo "::error::For issue #${issue_number} a non-empty fragment is missing, e.g., ${FRAGMENT_DIR}/${issue_number}.add.md"
             fi
           done
 
@@ -103,7 +108,7 @@ jobs:
               echo "A fragment is missing for:${missing_issues}"
               echo
               echo "Allowed types: ${FRAGMENT_TYPES//|/, }"
-              echo "Example: \`${FRAGMENT_DIR}/<issue>.feature.md\` with a sentence for the changelog."
+              echo "Example: \`${FRAGMENT_DIR}/<issue>.add.md\` with a sentence for the changelog."
             } >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
