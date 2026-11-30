@@ -8,6 +8,13 @@ All notable changes to this project/product will be documented in this file.
 
 <!-- towncrier release notes start -->
 
+## [0.9.12](https://gitlab.com/embinotec/embinotec-esphome-weatherstation) - 2026-11-30
+
+### Fixed
+
+- Check for existing changelog, instead of git diff to previous revisions ([#1](https://gitlab.com/embinotec/embinotec-esphome-weatherstation/issues/1))
+
+
 ## [0.9.11](https://gitlab.com/embinotec/embinotec-esphome-weatherstation) - 2026-11-27
 
 ### Added
