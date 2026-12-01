@@ -127,8 +127,9 @@ ota:
   - platform: http_request
 
 http_request:
-  buffer_size_rx: 2048
+  buffer_size_rx: 2048 ## default is 512
   buffer_size_tx: 2048
+  #ca_certificate_path: /config/esphome/certificates/ca.pem
 
 ## ------- WIFI SETTINGS -------
 ## You could either use Wifi or Thread below
@@ -943,6 +944,8 @@ text_sensor:
 button:
   - platform: template
     name: "Firmware installieren"
+    id: install_firmware
+    icon: "mdi:upload"
     on_press:
       - deep_sleep.prevent: during_day
       - ota.http_request.flash:
