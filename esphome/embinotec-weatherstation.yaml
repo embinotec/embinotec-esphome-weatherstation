@@ -950,6 +950,8 @@ text_sensor:
 button:
   - platform: template
     name: "Firmware installieren"
+    id: install_firmware
+    icon: "mdi:upload"
     on_press:
       - deep_sleep.prevent: during_day
       - ota.http_request.flash:
