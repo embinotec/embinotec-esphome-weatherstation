@@ -226,6 +226,15 @@ time:
     #    then:
     #      - switch.turn_off: switch_antiburn
 
+## ------ FIRMWARE UPDATE ------
+## Shows "update available" in Home Assistant. Compares the version in the manifest
+## with esphome.project.version (firmware_version). Needs ota: http_request (see above).
+update:
+  - platform: http_request
+    id: firmware_update
+    name: "Firmware"
+    source: https://embinotec.github.io/embinotec-esphome-weatherstation/firmware/manifest.json
+
 ## ------ I2C SETTINGS ----------
 ## DO NOT CHANGE !!!
 ## I2C is an IC to IC connection to read for instance digital values from sensors.

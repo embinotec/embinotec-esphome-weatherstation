@@ -45,6 +45,35 @@ jobs:
         with:
           source: ./pages
           destination: ./_site
+      
+      - name: manifest.json erzeugen
+        run: |
+          VERSION="${GITHUB_REF_NAME}"      # z. B. v1.0.0
+          MD5=$(cut -d' ' -f1 firmware.ota.bin.md5 | tr -d '[:space:]')
+          [ "${#MD5}" = 32 ] || { echo "::error::Ungültige MD5: '$MD5'"; exit 1; }
+
+          jq -n \
+            --arg v "$VERSION" \
+            --arg md5 "$MD5" \
+            --arg url "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${VERSION}" \
+            '{
+              name: "embinotec Weatherstation",
+              version: $v,
+              home_assistant_domain: "esphome",
+              new_install_prompt_erase: false,
+              builds: [{
+                chipFamily: "ESP32-C6",
+                ota: {
+                  path: "firmware.ota.bin",
+                  md5: $md5,
+                  summary: ("Release " + $v),
+                  release_url: $url
+                }
+              }]
+            }' > manifest.json
+
+          jq -e . manifest.json > /dev/null
+          cat manifest.json
 
       - name: Firmware des "latest"-Releases ergänzen
         env:
