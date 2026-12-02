@@ -54,7 +54,7 @@ jobs:
       - name: 📋 ESPHome min_version aus YAML lesen
         id: esphome_min
         run: |
-          MIN=$(grep 'min_version:' esphome/embinotec-ir_booster.yaml \
+          MIN=$(grep 'min_version:' esphome/${GITHUB_REPOSITORY} \
             | head -1 \
             | sed 's/.*min_version:\s*//' \
             | tr -d '"'\''[:space:]')
@@ -105,7 +105,7 @@ jobs:
           EOF
 
       - name: ✅ YAML validieren
-        run: esphome config esphome/embinotec-weatherstation.yaml
+        run: esphome config esphome/${GITHUB_REPOSITORY}.yaml
 
    
   
@@ -121,7 +121,7 @@ jobs:
       - name: 📋 ESPHome min_version aus YAML lesen
         id: esphome_min
         run: |
-          MIN=$(grep 'min_version:' esphome/embinotec-weatherstation.yaml \
+          MIN=$(grep 'min_version:' esphome/${GITHUB_REPOSITORY}.yaml \
             | head -1 \
             | sed 's/.*min_version:\s*//' \
             | tr -d '"'\''[:space:]')
@@ -153,7 +153,7 @@ jobs:
           path: |
             .esphome
             ~/.platformio
-          key: esphome-build-${{ runner.os }}-${{ hashFiles('esphome/embinotec-weatherstation.yaml') }}
+          key: esphome-build-${{ runner.os }}-${{ hashFiles('esphome/${GITHUB_REPOSITORY}.yaml') }}
           restore-keys: esphome-build-${{ runner.os }}-
 
       - name: 📝 secrets.yaml erzeugen (CI-Dummy)
@@ -167,7 +167,7 @@ jobs:
           EOF
 
       - name: 🔨 Firmware kompilieren
-        run: esphome compile esphome/embinotec-weatherstation.yaml
+        run: esphome compile esphome/${GITHUB_REPOSITORY}.yaml
 
       - name: 🔍 Firmware sammeln
         run: |
