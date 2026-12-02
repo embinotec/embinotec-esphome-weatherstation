@@ -96,7 +96,7 @@ jobs:
 
       - name: 📝 secrets.yaml erzeugen (CI-Dummy)
         run: |
-          cat > esphome/secrets.yaml << 'EOF'
+          cat > esphome/embinotec/secrets.yaml << 'EOF'
           wifi_ssid: "CI_SSID"
           wifi_password: "CI_PASSWORD"
           encryption_key: "dGhpcyBpcyBhIHRlc3Qga2V5IGZvciBDSSBvbmx5ISE="
@@ -158,7 +158,7 @@ jobs:
 
       - name: 📝 secrets.yaml erzeugen (CI-Dummy)
         run: |
-          cat > esphome/secrets.yaml << 'EOF'
+          cat > esphome/embinotec/secrets.yaml << 'EOF'
           wifi_ssid: "CI_SSID"
           wifi_password: "CI_PASSWORD"
           encryption_key: "dGhpcyBpcyBhIHRlc3Qga2V5IGZvciBDSSBvbmx5ISE="
