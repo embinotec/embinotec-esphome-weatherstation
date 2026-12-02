@@ -12,7 +12,7 @@ permissions:
   contents: write
 
 env:
-  MAIN_YAML: esphome/embinotec-weatherstation.yaml     ## Hauptprojekt-Datei (anpassen)
+  MAIN_YAML: esphome/${GITHUB_REPOSITORY}.yaml     ## Hauptprojekt-Datei (anpassen)
   EXAMPLES_DIR: examples
 
 jobs:
@@ -104,6 +104,6 @@ jobs:
 
       - name: ZIP erstellen und ans Release hängen
         run: |
-          ZIP="$GITHUB_WORKSPACE/embinotec-esphome-weatherstation-${TAG}.zip"
+          ZIP="$GITHUB_WORKSPACE/${GITHUB_REPOSITORY}-${TAG}.zip"
           (cd "$RUNNER_TEMP/sanitized" && zip -r "$ZIP" .)
           gh release upload "$TAG" "$ZIP" --clobber
