@@ -169,9 +169,36 @@ jobs:
       - name: 🔨 Firmware kompilieren
         run: esphome compile esphome/embinotec-weatherstation.yaml
 
+      - name: 🔍 Firmware sammeln
+        run: |
+           mkdir -p dist
+            for f in firmware.ota.bin firmware.factory.bin; do
+              src=$(find esphome/.esphome/build -type f -name "$f" | head -n1)
+              if [ -z "$src" ]; then
+                echo "::error::$f wurde im Build-Ordner nicht gefunden"
+                find esphome/.esphome/build -name "firmware*" -type f
+                exit 1
+              fi
+              echo "Gefunden: $src"
+              cp "$src" dist/
+            done
+            ## MD5-Dateien wie im Release-Workflow (nur der Hash, ohne Dateiname)
+            for f in dist/*.bin; do
+              md5sum "$f" | cut -d' ' -f1 > "$f.md5"
+            done
+            ls -l dist
+
+      #- name: 📦 Firmware als Artefakt speichern
+      #  uses: actions/upload-artifact@v4
+      #  with:
+      #    name: firmware-${{ github.sha }}
+      #    path: esphome/.esphome/build/ir_blaster/build/firmware.bin
+      #    retention-days: 30
+
       - name: 📦 Firmware als Artefakt speichern
         uses: actions/upload-artifact@v4
         with:
           name: firmware-${{ github.sha }}
-          path: .esphome/build/embinotec-weatherstation/.pioenvs/*/firmware.bin
+          path: dist/*
+          if-no-files-found: error
           retention-days: 30
