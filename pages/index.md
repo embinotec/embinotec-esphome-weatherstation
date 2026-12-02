@@ -10,7 +10,7 @@ Die Wetter-App meldet Sonne, und draußen regnet es? Mit der **embinotec Weather
 
 Keine Bastelei, keine verschlossene Firmware: Die Station ist für **ESPHome** gemacht, und die Konfiguration liegt offen auf GitHub. Du kannst sie nutzen, wie sie ist, oder an deine Ideen anpassen.
 
-**[🛒 Zur Wetterstation im embinotec-Shop](https://www.embinotec.de/produktseite/wetterstation){: .btn style="color:#fff;background-color:#157878" }**
+**[🛒 Zur Wetterstation im embinotec-Shop](https://www.embinotec.de/produkte/wetterstation){: .btn style="color:#fff;background-color:#157878" }**
 
 **149,00 €** · Vorbestellung möglich · laut Shop voraussichtlich lieferbar ab November 2026<br>
 <small>Stand: 27.11.2026. Verbindlich sind die Angaben im Shop.</small>
@@ -61,4 +61,4 @@ Die Automationen richtest du in Home Assistant passend zu deinen Geräten ein.
 
 ## Hol dir dein eigenes Wetter ins Smart Home
 
-**[Jetzt die embinotec WeatherStation ansehen](https://www.embinotec.de/produktseite/wetterstation){: .btn style="color:#fff;background-color:#157878" }**
+**[Jetzt die embinotec WeatherStation ansehen](https://www.embinotec.de/produkte/wetterstation){: .btn style="color:#fff;background-color:#157878" }**
