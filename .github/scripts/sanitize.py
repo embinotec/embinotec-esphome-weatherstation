@@ -5,7 +5,7 @@ Entfernt alle Verweise auf Secrets sowie Passwörter und WLAN-Zugangsdaten,
 damit die Dateien z. B. die Anforderungen von devices.esphome.io erfüllen.
 Bearbeitet nur die Haupt-YAML und die YAMLs unter examples/.
 
-Aufruf:  MAIN_YAML=esphome/tododisplay.yaml \
+Aufruf:  MAIN_YAML=esphome/${GITHUB_REPOSITORY}.yaml \
          python3 .github/scripts/sanitize.py <Quellordner> <Zielordner>
 """
 import os
@@ -20,11 +20,11 @@ if len(sys.argv) != 3:
 SRC = pathlib.Path(sys.argv[1]).resolve()
 OUT = pathlib.Path(sys.argv[2]).resolve()
 
-MAIN_YAML = os.environ.get("MAIN_YAML", "esphome/tododisplay.yaml")
+MAIN_YAML = os.environ.get("MAIN_YAML", "esphome/${GITHUB_REPOSITORY}.yaml")
 EXAMPLES_DIR = os.environ.get("EXAMPLES_DIR", "examples")
 SKIP_FILES = {"secrets.yaml", "secrets.yml"}
 
-# Wird unverändert kopiert, weil die bereinigte Haupt-YAML es zum Bauen braucht
+## Wird unverändert kopiert, weil die bereinigte Haupt-YAML es zum Bauen braucht
 COPY_PATHS = [
     "esphome/eink_header.h",
     "esphome/fonts",
@@ -41,7 +41,7 @@ def sanitize(text):
     for line in text.splitlines():
         s = line.strip()
         if not s or s.startswith("#"):
-            # Kommentare mit Verweis auf Secrets entfallen
+            ## Kommentare mit Verweis auf Secrets entfallen
             if "!secret" not in line:
                 nodes.append(dict(t=line, keep=True, parent=None,
                                   block=False, touched=False))
