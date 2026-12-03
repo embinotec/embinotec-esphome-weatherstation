@@ -31,30 +31,31 @@ jobs:
         with:
           ref: ${{ github.event.repository.default_branch }}
 
-      - name: Setup Pages
+      - name: 📃 Setup Pages
         id: pages
         uses: actions/configure-pages@v5
 
-      - name: Bilder zur Seite kopieren
+      - name: 🖼️ Bilder zur Seite kopieren
         run: |
           mkdir -p pages/assets/images
           cp assets/images/* pages/assets/images/
 
-      - name: index.md mit Jekyll bauen
+      - name: 🔨 index.md mit Jekyll bauen
         uses: actions/jekyll-build-pages@v1
         with:
           source: ./pages
           destination: ./_site
-      
-      
 
-      - name: Firmware des "latest"-Releases ergänzen
+      ## Firmware und manifest.json kommen beide in _site/firmware/ (= .../firmware/ auf Pages).
+      ## Die manifest.json wird hier aus dem latest-Release erzeugt: Version = Tag, MD5 = Inhalt
+      ## der firmware.ota.bin.md5. Im Release müssen also nur die vier Firmware-Dateien liegen.
+      - name: 📦 Firmware des "latest"-Releases ergänzen
         env:
           GH_TOKEN: ${{ github.token }}
           BASE_URL: ${{ steps.pages.outputs.base_url }}
         run: |
           sudo chown -R "$USER" _site
-          FILES="firmware.ota.bin firmware.ota.bin.md5 firmware.factory.bin firmware.factory.bin.md5 manifest.json"
+          FILES="firmware.ota.bin firmware.ota.bin.md5 firmware.factory.bin firmware.factory.bin.md5"
           ARGS=()
           for f in $FILES; do ARGS+=(--pattern "$f"); done
 
@@ -65,8 +66,46 @@ jobs:
           for f in $FILES; do [ -s "fw/$f" ] || COMPLETE=false; done
 
           if [ "$COMPLETE" = true ]; then
+            ## --- manifest.json erzeugen ---
+            TAG=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+            MD5=$(cut -d' ' -f1 fw/firmware.ota.bin.md5 | tr -d '[:space:]')
+            [ "${#MD5}" = 32 ] || { echo "::error::Ungültige MD5: '$MD5'"; exit 1; }
+
+            jq -n \
+              --arg v "$TAG" \
+              --arg md5 "$MD5" \
+              --arg url "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}" \
+              '{
+                name: "embinotec Weatherstation",
+                version: $v,
+                home_assistant_domain: "esphome",
+                new_install_prompt_erase: false,
+                builds: [{
+                  chipFamily: "ESP32-C6",
+                  ota: {
+                    path: "firmware.ota.bin",
+                    md5: $md5,
+                    summary: ("Release " + $v),
+                    release_url: $url
+                  }
+                }]
+              }' > fw/manifest.json
+            jq -e . fw/manifest.json > /dev/null
+            cat fw/manifest.json
+
+            ## --- Version im Tag gegen firmware_version in der YAML prüfen ---
+            git fetch --tags --force --quiet || true
+            YAML_VERSION=$(git show "${TAG}:esphome/${GITHUB_REPOSITORY}.yaml" 2>/dev/null \
+              | grep -m1 'firmware_version:' \
+              | sed 's/.*firmware_version:[[:space:]]*//' \
+              | tr -d '"'\''[:space:]' || true)
+            if [ "$YAML_VERSION" != "$TAG" ]; then
+              echo "::warning::firmware_version in der YAML ('${YAML_VERSION}') passt nicht zum Tag '${TAG}'. Home Assistant meldet sonst dauerhaft ein Update."
+            fi
+
             mkdir -p _site/firmware
             cp fw/* _site/firmware/
+            ls -l _site/firmware
           else
             ## Eine bereits veröffentlichte Firmware nie durch "nichts" ersetzen
             STATUS=$(curl -sSL -o /dev/null -w '%{http_code}' "$BASE_URL/firmware/manifest.json")
@@ -77,40 +116,11 @@ jobs:
             echo "::warning::Noch keine Firmware vorhanden, nur die Webseite wird veröffentlicht."
           fi
 
-      - name: manifest.json erzeugen
-        run: |
-          VERSION="${GITHUB_REF_NAME}"      ## z. B. v1.0.0
-          MD5=$(cut -d' ' -f1 firmware.ota.bin.md5 | tr -d '[:space:]')
-          [ "${#MD5}" = 32 ] || { echo "::error::Ungültige MD5: '$MD5'"; exit 1; }
-
-          jq -n \
-            --arg v "$VERSION" \
-            --arg md5 "$MD5" \
-            --arg url "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${VERSION}" \
-            '{
-              name: "embinotec Weatherstation",
-              version: $v,
-              home_assistant_domain: "esphome",
-              new_install_prompt_erase: false,
-              builds: [{
-                chipFamily: "ESP32-C6",
-                ota: {
-                  path: "firmware.ota.bin",
-                  md5: $md5,
-                  summary: ("Release " + $v),
-                  release_url: $url
-                }
-              }]
-            }' > manifest.json
-
-          jq -e . manifest.json > /dev/null
-          cat manifest.json
-          
-      - name: Upload artifact
+      - name: ⬆️ Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: _site
 
-      - name: Deploy to GitHub Pages
+      - name: 🚀 Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
