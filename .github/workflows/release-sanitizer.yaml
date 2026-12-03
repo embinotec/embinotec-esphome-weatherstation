@@ -16,6 +16,7 @@ env:
   ## sonst die einzige YAML unterhalb von esphome/ mit `esphome:`). Nur bei Bedarf festlegen:
   ## MAIN_YAML: esphome/${GITHUB_REPOSITORY}.yaml   (das Skript ersetzt ${GITHUB_REPOSITORY} selbst;
   ## die Shell und GitHub lösen Werte im env-Block NICHT auf)
+  MAIN_YAML: esphome/${GITHUB_REPOSITORY}.yaml
   EXAMPLES_DIR: examples
 
 jobs:
