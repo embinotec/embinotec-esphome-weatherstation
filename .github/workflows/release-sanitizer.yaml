@@ -12,7 +12,7 @@ permissions:
   contents: write
 
 env:
-  MAIN_YAML: esphome/${GITHUB_REPOSITORY}.yaml     ## Hauptprojekt-Datei (anpassen)
+  MAIN_YAML: esphome/embinotec/${GITHUB_REPOSITORY}.yaml     ## Hauptprojekt-Datei (anpassen)
   EXAMPLES_DIR: examples
 
 jobs:
@@ -33,7 +33,7 @@ jobs:
 
       - name: Bereinigte Dateien erzeugen
         env:
-          MAIN_YAML: esphome/embinotec-ir_blaster.yaml
+          MAIN_YAML: esphome/embinotec/embinotec-ir_blaster.yaml
           EXAMPLES_DIR: examples
         run: |
           rm -rf sanitized
