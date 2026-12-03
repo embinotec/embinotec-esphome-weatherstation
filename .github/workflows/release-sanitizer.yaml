@@ -31,19 +31,19 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Diagnose
-        run: |
-          echo "event=$GITHUB_EVENT_NAME job=$GITHUB_JOB pwd=$PWD"
-          echo "--- esphome/:";                ls -la esphome 2>&1 | head -20
-          echo "--- ./sanitized:";             ls -la sanitized 2>&1 | head
-          echo "--- RUNNER_TEMP/sanitized:";   ls -la "$RUNNER_TEMP/sanitized" 2>&1 | head
-          echo "--- Dateien mit 'esphome:' am Zeilenanfang:"
-          grep -rl '^esphome:' --include='*.yaml' --include='*.yml' . 2>/dev/null | head
+#      - name: Diagnose
+ #       run: |
+  #        echo "event=$GITHUB_EVENT_NAME job=$GITHUB_JOB pwd=$PWD"
+   #       echo "--- esphome/:";                ls -la esphome 2>&1 | head -20
+    #      echo "--- ./sanitized:";             ls -la sanitized 2>&1 | head
+     #     echo "--- RUNNER_TEMP/sanitized:";   ls -la "$RUNNER_TEMP/sanitized" 2>&1 | head
+      #    echo "--- Dateien mit 'esphome:' am Zeilenanfang:"
+       #   grep -rl '^esphome:' --include='*.yaml' --include='*.yml' . 2>/dev/null | head
 
       - name: Bereinigte Dateien erzeugen
         run: |
           rm -rf sanitized
-          python3 .github/scripts/sanitize.py . sanitized
+          python3 .github/scripts/sanitize.py esphome/${GITHUB_REPOSITORY} sanitized
 
       - name: Prüfen, dass nichts Sensibles übrig ist
         run: |
