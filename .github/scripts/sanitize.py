@@ -7,8 +7,9 @@ Bearbeitet nur die Haupt-YAML und die YAMLs unter examples/.
 
 Haupt-YAML (in dieser Reihenfolge):
   1. MAIN_YAML aus der Umgebung (streng: fehlt die Datei, bricht das Skript ab)
-  2. esphome/<Repository-Name>.yaml
-  3. die einzige YAML in esphome/, die einen Top-Level-Schlüssel `esphome:` enthält
+  2. esphome/<Besitzer>/<Repository-Name>.yaml, dann esphome/<Repository-Name>.yaml
+  3. die einzige YAML unterhalb von esphome/ (auch in Unterordnern), die einen
+     Top-Level-Schlüssel `esphome:` enthält
 
 In MAIN_YAML werden ${GITHUB_REPOSITORY}, ${GITHUB_REPOSITORY_OWNER},
 ${GITHUB_REF_NAME}, ${GITHUB_SHA} und ${REPO_NAME} ersetzt (REPO_NAME ist der
@@ -34,7 +35,6 @@ REPO = os.environ.get("GITHUB_REPOSITORY", "")      # "besitzer/name"
 REPO_NAME = REPO.split("/")[-1]                      # "name"
 EXAMPLES_DIR = os.environ.get("EXAMPLES_DIR", "examples")
 SKIP_FILES = {"secrets.yaml", "secrets.yml"}
-
 
 ## Nur diese Platzhalter werden ersetzt. ESPHome-Substitutionen wie
 ## ${devicename} bleiben dadurch unangetastet.
@@ -62,14 +62,15 @@ def find_main_yaml():
             sys.exit(f"MAIN_YAML nicht gefunden: {path} (aus '{explicit}')")
         return path
 
-    if REPO_NAME:
-        guess = pathlib.Path("esphome") / f"{REPO_NAME}.yaml"
-        if (SRC / guess).is_file():
-            return guess
+    for name in (REPO, REPO_NAME):
+        if name:
+            guess = pathlib.Path("esphome") / f"{name}.yaml"
+            if (SRC / guess).is_file():
+                return guess
 
     found = [
         p.relative_to(SRC)
-        for p in sorted((SRC / "esphome").glob("*.y*ml"))
+        for p in sorted((SRC / "esphome").rglob("*.y*ml"))
         if p.name not in SKIP_FILES
         and re.search(r"^esphome:", p.read_text(encoding="utf-8"), re.M)
     ]
