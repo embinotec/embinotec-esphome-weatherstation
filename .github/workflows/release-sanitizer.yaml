@@ -12,7 +12,7 @@ permissions:
   contents: write
 
 env:
-  MAIN_YAML: esphome/${GITHUB_REPOSITORY}.yaml     ## Hauptprojekt-Datei (anpassen)
+  #MAIN_YAML: esphome/${GITHUB_REPOSITORY}.yaml     ## Hauptprojekt-Datei (anpassen)
   EXAMPLES_DIR: examples
 
 jobs:
@@ -52,10 +52,12 @@ jobs:
         env:
           MAIN: ${{ steps.sanitize.outputs.main_yaml }}
         run: |
-          [ -n "$MAIN" ] || { echo "::error::Haupt-YAML-Pfad fehlt (id: sanitize am Skript-Schritt?)"; exit 1; }
+          MAIN=$(find sanitized/esphome -maxdepth 1 -name '*.yaml' ! -name 'secrets*' \
+                   -exec grep -l '^esphome:' {} + | head -n1)
+          [ -n "$MAIN" ] || { echo "::error::Keine Haupt-YAML in sanitized/esphome gefunden"; exit 1; }
+          echo "Validiere $MAIN"
           pip install esphome
-          esphome version
-          esphome config "sanitized/${MAIN}"
+          esphome config "$MAIN"
         
       - name: sanitized/ committen (nur Hauptzweig)
         if: github.ref_name == github.event.repository.default_branch
