@@ -184,3 +184,9 @@ for item in COPY_PATHS:
     "Enthält keine WLAN-Zugangsdaten, Passwörter oder Verweise auf Secrets.\n",
     encoding="utf-8",
 )
+
+## Pfad der Haupt-YAML für spätere Workflow-Schritte bereitstellen
+## (Schritt braucht `id:`; Zugriff: steps.<id>.outputs.main_yaml)
+if os.environ.get("GITHUB_OUTPUT"):
+    with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+        fh.write(f"main_yaml={MAIN_YAML}\n")
