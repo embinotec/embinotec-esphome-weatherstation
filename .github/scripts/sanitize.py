@@ -5,8 +5,18 @@ Entfernt alle Verweise auf Secrets sowie Passwörter und WLAN-Zugangsdaten,
 damit die Dateien z. B. die Anforderungen von devices.esphome.io erfüllen.
 Bearbeitet nur die Haupt-YAML und die YAMLs unter examples/.
 
-Aufruf:  MAIN_YAML=esphome/${GITHUB_REPOSITORY}.yaml \
-         python3 .github/scripts/sanitize.py <Quellordner> <Zielordner>
+Haupt-YAML (in dieser Reihenfolge):
+  1. MAIN_YAML aus der Umgebung (streng: fehlt die Datei, bricht das Skript ab)
+  2. esphome/<Repository-Name>.yaml
+  3. die einzige YAML in esphome/, die einen Top-Level-Schlüssel `esphome:` enthält
+
+In MAIN_YAML werden ${GITHUB_REPOSITORY}, ${GITHUB_REPOSITORY_OWNER},
+${GITHUB_REF_NAME}, ${GITHUB_SHA} und ${REPO_NAME} ersetzt (REPO_NAME ist der
+Repository-Name ohne Besitzer). Die Ersetzung macht das Skript selbst: Werte im
+`env:`-Block eines Workflows werden von GitHub und der Shell NICHT aufgelöst.
+
+Aufruf:  python3 .github/scripts/sanitize.py <Quellordner> <Zielordner>
+         MAIN_YAML=esphome/${REPO_NAME}.yaml python3 ... (optional)
 """
 import os
 import pathlib
@@ -20,10 +30,56 @@ if len(sys.argv) != 3:
 SRC = pathlib.Path(sys.argv[1]).resolve()
 OUT = pathlib.Path(sys.argv[2]).resolve()
 
-REPO = os.environ.get("GITHUB_REPOSITORY")
-MAIN_YAML = os.environ.get("MAIN_YAML", f"esphome/{REPO}.yaml")
+REPO = os.environ.get("GITHUB_REPOSITORY", "")      # "besitzer/name"
+REPO_NAME = REPO.split("/")[-1]                      # "name"
 EXAMPLES_DIR = os.environ.get("EXAMPLES_DIR", "examples")
 SKIP_FILES = {"secrets.yaml", "secrets.yml"}
+
+## Nur diese Platzhalter werden ersetzt. ESPHome-Substitutionen wie
+## ${devicename} bleiben dadurch unangetastet.
+_PLACEHOLDERS = {
+    "GITHUB_REPOSITORY": REPO,
+    "GITHUB_REPOSITORY_OWNER": os.environ.get("GITHUB_REPOSITORY_OWNER", ""),
+    "GITHUB_REF_NAME": os.environ.get("GITHUB_REF_NAME", ""),
+    "GITHUB_SHA": os.environ.get("GITHUB_SHA", ""),
+    "REPO_NAME": REPO_NAME,
+}
+_PLACEHOLDER_RE = re.compile(r"\$\{(" + "|".join(_PLACEHOLDERS) + r")\}")
+
+
+def expand(text):
+    """Ersetzt nur die bekannten Platzhalter; leere Werte bleiben als Platzhalter stehen."""
+    return _PLACEHOLDER_RE.sub(
+        lambda m: _PLACEHOLDERS[m.group(1)] or m.group(0), text)
+
+
+def find_main_yaml():
+    explicit = os.environ.get("MAIN_YAML", "").strip()
+    if explicit:
+        path = pathlib.Path(expand(explicit))
+        if not (SRC / path).is_file():
+            sys.exit(f"MAIN_YAML nicht gefunden: {path} (aus '{explicit}')")
+        return path
+
+    if REPO_NAME:
+        guess = pathlib.Path("esphome") / f"{REPO_NAME}.yaml"
+        if (SRC / guess).is_file():
+            return guess
+
+    found = [
+        p.relative_to(SRC)
+        for p in sorted((SRC / "esphome").glob("*.y*ml"))
+        if p.name not in SKIP_FILES
+        and re.search(r"^esphome:", p.read_text(encoding="utf-8"), re.M)
+    ]
+    if len(found) == 1:
+        return found[0]
+    sys.exit("Haupt-YAML nicht eindeutig. Setze MAIN_YAML. Gefunden: "
+             + (", ".join(map(str, found)) or "nichts"))
+
+
+MAIN_YAML = find_main_yaml()
+print(f"Haupt-YAML: {MAIN_YAML}")
 
 ## Wird unverändert kopiert, weil die bereinigte Haupt-YAML es zum Bauen braucht
 COPY_PATHS = [
@@ -91,7 +147,7 @@ def sanitize(text):
 
 
 ## --- Zu bereinigende Dateien: Haupt-YAML und examples/ ---------------------
-targets = [pathlib.Path(MAIN_YAML)]
+targets = [MAIN_YAML]
 examples = SRC / EXAMPLES_DIR
 if examples.is_dir():
     targets += [
