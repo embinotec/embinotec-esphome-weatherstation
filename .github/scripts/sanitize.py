@@ -35,6 +35,7 @@ REPO_NAME = REPO.split("/")[-1]                      # "name"
 EXAMPLES_DIR = os.environ.get("EXAMPLES_DIR", "examples")
 SKIP_FILES = {"secrets.yaml", "secrets.yml"}
 
+
 ## Nur diese Platzhalter werden ersetzt. ESPHome-Substitutionen wie
 ## ${devicename} bleiben dadurch unangetastet.
 _PLACEHOLDERS = {
