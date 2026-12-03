@@ -65,7 +65,7 @@ jobs:
         env:
           MAIN: ${{ steps.sanitize.outputs.main_yaml }}
         run: |
-          MAIN=$(find sanitized/esphome -maxdepth 1 -name '*.yaml' ! -name 'secrets*' \
+          MAIN=$(find sanitized/esphome -name '*.yaml' ! -name 'secrets*' \
                    -exec grep -l '^esphome:' {} + | head -n1)
           [ -n "$MAIN" ] || { echo "::error::Keine Haupt-YAML in sanitized/esphome gefunden"; exit 1; }
           echo "Validiere $MAIN"
