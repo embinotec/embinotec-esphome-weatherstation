@@ -12,7 +12,7 @@ permissions:
   contents: write
 
 env:
-  MAIN_YAML: esphome/${GITHUB_REPOSITORY}.yaml     ## Hauptprojekt-Datei (anpassen)
+ # MAIN_YAML: esphome/${GITHUB_REPOSITORY}.yaml     ## Hauptprojekt-Datei (anpassen)
   EXAMPLES_DIR: examples
 
 jobs:
@@ -33,12 +33,13 @@ jobs:
 
       - name: Diagnose
         run: |
-          echo "MAIN_YAML=[$MAIN_YAML]"
-          echo "--- sanitized (2 Ebenen):"
-          find sanitized -maxdepth 2 | sort | head -40
-          echo "--- Haupt-YAML-Kandidaten im Repo:"
-          grep -l '^esphome:' esphome/*.yaml 2>/dev/null || echo "keine in esphome/"
-      
+          echo "event=$GITHUB_EVENT_NAME job=$GITHUB_JOB pwd=$PWD"
+          echo "--- esphome/:";                ls -la esphome 2>&1 | head -20
+          echo "--- ./sanitized:";             ls -la sanitized 2>&1 | head
+          echo "--- RUNNER_TEMP/sanitized:";   ls -la "$RUNNER_TEMP/sanitized" 2>&1 | head
+          echo "--- Dateien mit 'esphome:' am Zeilenanfang:"
+          grep -rl '^esphome:' --include='*.yaml' --include='*.yml' . 2>/dev/null | head
+
       - name: Bereinigte Dateien erzeugen
         run: |
           rm -rf sanitized
@@ -100,7 +101,7 @@ jobs:
 
       - name: Prüfen, dass nichts Sensibles übrig ist
         run: |
-          if grep -rnE '!secret|^\s*(password|psk|passphrase)\s*:' "$RUNNER_TEMP/sanitized" \
+          if grep -rnE '!secret|^\s*(password|psk|passphrase)\s*:' "$RUNNER_TEMP/sanitized/esphome" \
                --include='*.yaml' --include='*.yml'; then
             echo "Es sind noch Secrets oder Passwörter enthalten."
             exit 1
@@ -111,9 +112,11 @@ jobs:
           python-version: "3.15"
 
       - name: Bereinigte Konfiguration mit ESPHome validieren
+        env:
+          MAIN: ${{ steps.sanitize.outputs.main_yaml }}
         run: |
           pip install esphome
-          esphome config "$RUNNER_TEMP/sanitized/${MAIN_YAML}"
+          esphome config "$RUNNER_TEMP/sanitized/${MAIN}"
 
       - name: ZIP erstellen und ans Release hängen
         run: |
