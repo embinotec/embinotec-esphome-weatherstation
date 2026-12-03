@@ -31,6 +31,14 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Diagnose
+        run: |
+          echo "MAIN_YAML=[$MAIN_YAML]"
+          echo "--- sanitized (2 Ebenen):"
+          find sanitized -maxdepth 2 | sort | head -40
+          echo "--- Haupt-YAML-Kandidaten im Repo:"
+          grep -l '^esphome:' esphome/*.yaml 2>/dev/null || echo "keine in esphome/"
+      
       - name: Bereinigte Dateien erzeugen
         run: |
           rm -rf sanitized
