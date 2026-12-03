@@ -173,10 +173,10 @@ jobs:
         run: |
            mkdir -p dist
             for f in firmware.ota.bin firmware.factory.bin; do
-              src=$(find esphome/.esphome/build -type f -name "$f" | head -n1)
+              src=$(find esphome/embinotec/.esphome/build -type f -name "$f" | head -n1)
               if [ -z "$src" ]; then
                 echo "::error::$f wurde im Build-Ordner nicht gefunden"
-                find esphome/.esphome/build -name "firmware*" -type f
+                find esphome/embinotec/.esphome/build -name "firmware*" -type f
                 exit 1
               fi
               echo "Gefunden: $src"
