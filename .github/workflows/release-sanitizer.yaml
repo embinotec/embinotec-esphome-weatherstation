@@ -49,11 +49,14 @@ jobs:
           python-version: "3.15"
 
       - name: Bereinigte Konfiguration mit ESPHome validieren
+        env:
+          MAIN: ${{ steps.sanitize.outputs.main_yaml }}
         run: |
+          [ -n "$MAIN" ] || { echo "::error::Haupt-YAML-Pfad fehlt (id: sanitize am Skript-Schritt?)"; exit 1; }
           pip install esphome
           esphome version
-          esphome config "sanitized/${MAIN_YAML}"
-
+          esphome config "sanitized/${MAIN}"
+        
       - name: sanitized/ committen (nur Hauptzweig)
         if: github.ref_name == github.event.repository.default_branch
         env:
