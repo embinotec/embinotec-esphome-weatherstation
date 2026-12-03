@@ -32,9 +32,6 @@ jobs:
           fetch-depth: 0
 
       - name: Bereinigte Dateien erzeugen
-        env:
-          MAIN_YAML: esphome/embinotec/embinotec-ir_blaster.yaml
-          EXAMPLES_DIR: examples
         run: |
           rm -rf sanitized
           python3 .github/scripts/sanitize.py . sanitized
