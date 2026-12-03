@@ -20,7 +20,8 @@ if len(sys.argv) != 3:
 SRC = pathlib.Path(sys.argv[1]).resolve()
 OUT = pathlib.Path(sys.argv[2]).resolve()
 
-MAIN_YAML = os.environ.get("MAIN_YAML", "esphome/${GITHUB_REPOSITORY}.yaml")
+REPO = os.environ.get("GITHUB_REPOSITORY")
+MAIN_YAML = os.environ.get("MAIN_YAML", f"esphome/{REPO}.yaml")
 EXAMPLES_DIR = os.environ.get("EXAMPLES_DIR", "examples")
 SKIP_FILES = {"secrets.yaml", "secrets.yml"}
 
@@ -30,7 +31,7 @@ COPY_PATHS = [
     "esphome/fonts",
     "esphome/audio",
     "LICENSE",
-    "THIRD_PARTY.md",
+    #"THIRD_PARTY.md",
 ]
 
 KEY_RE = re.compile(r"^(\s*(?:-\s+)*)([A-Za-z0-9_\-]+)\s*:(.*)$")
@@ -74,7 +75,7 @@ def sanitize(text):
         elif not drop and val == "":
             stack.append((level, key, idx))
 
-    # Leer gewordene Unterblöcke entfernen (oberste Schlüssel bleiben)
+    ## Leer gewordene Unterblöcke entfernen (oberste Schlüssel bleiben)
     kids = [0] * len(nodes)
     for n in nodes:
         if n["keep"] and n["parent"] is not None:
@@ -89,7 +90,7 @@ def sanitize(text):
     return "\n".join(n["t"] for n in nodes if n["keep"]) + "\n"
 
 
-# --- Zu bereinigende Dateien: Haupt-YAML und examples/ ---------------------
+## --- Zu bereinigende Dateien: Haupt-YAML und examples/ ---------------------
 targets = [pathlib.Path(MAIN_YAML)]
 examples = SRC / EXAMPLES_DIR
 if examples.is_dir():
@@ -110,7 +111,7 @@ for rel in targets:
                       encoding="utf-8")
     print(f"bereinigt: {rel}")
 
-# --- Dateien, die unverändert mitgehen -------------------------------------
+## --- Dateien, die unverändert mitgehen -------------------------------------
 for item in COPY_PATHS:
     p, t = SRC / item, OUT / item
     if p.is_dir():

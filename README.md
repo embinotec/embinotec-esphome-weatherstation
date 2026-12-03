@@ -61,10 +61,9 @@ Weitere Pinout-Referenzen (ESP32-S3-DevKitC-1, ESP32-C6 SuperMini) sind als Komm
 
 <!-- ![Diagram Image Link](./assets/diagrams/timing.puml -->
 
-
 ## Voraussetzungen
 
-- ESPHome ≥ `2026.8.0`
+- ESPHome ≥ `2026.10.0`
 - Home Assistant (für die API-Anbindung und optional die Zeitsynchronisation via `time: platform: homeassistant`)
 - Eine `secrets.yaml` im selben Verzeichnis mit folgenden Einträgen:
 
