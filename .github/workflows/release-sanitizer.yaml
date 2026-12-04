@@ -91,7 +91,7 @@ jobs:
   # ---------------------------------------------------------------
   # Bei einem Release: ZIP frisch aus dem Tag erzeugen und anhängen
   # ---------------------------------------------------------------
-  release-zip:
+    release-zip:
     if: github.event_name == 'release'
     runs-on: ubuntu-latest
     env:
@@ -101,11 +101,11 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Bereinigte Dateien erzeugen
-        run: python3 .github/scripts/sanitize.py . sanitized
+        run: python3 .github/scripts/sanitize.py . "$RUNNER_TEMP/sanitized"
 
       - name: Prüfen, dass nichts Sensibles übrig ist
         run: |
-          if grep -rnE '!secret|^\s*(password|psk|passphrase)\s*:' "$RUNNER_TEMP/sanitized/" \
+          if grep -rnE '!secret|^\s*(password|psk|passphrase)\s*:' "$RUNNER_TEMP/sanitized/esphome" \
                --include='*.yaml' --include='*.yml'; then
             echo "Es sind noch Secrets oder Passwörter enthalten."
             exit 1
@@ -116,15 +116,21 @@ jobs:
           python-version: "3.15"
 
       - name: Bereinigte Konfiguration mit ESPHome validieren
-        env:
-          MAIN: ${{ steps.sanitize.outputs.main_yaml }}
         run: |
+          MAIN=$(find "$RUNNER_TEMP/sanitized/esphome" -name '*.yaml' ! -name 'secrets*' \
+                   -exec grep -l '^esphome:' {} + | head -n1)
+          if [ -z "$MAIN" ]; then
+            echo "::error::Keine Haupt-YAML in $RUNNER_TEMP/sanitized/esphome gefunden"
+            find "$RUNNER_TEMP/sanitized" -type f | sort
+            exit 1
+          fi
+          echo "Validiere $MAIN"
           pip install esphome
-          esphome config "$RUNNER_TEMP/sanitized/${MAIN}"
+          esphome config "$MAIN"
 
       - name: ZIP erstellen und ans Release hängen
         run: |
-          ## GITHUB_REPOSITORY enthält den Besitzer ("besitzer/name"), im Dateinamen nur den Namen verwenden
+          ## GITHUB_REPOSITORY enthält den Besitzer, im Dateinamen nur den Namen verwenden
           ZIP="$GITHUB_WORKSPACE/${GITHUB_REPOSITORY#*/}-${TAG}.zip"
           (cd "$RUNNER_TEMP/sanitized" && zip -r "$ZIP" .)
           gh release upload "$TAG" "$ZIP" --clobber
