@@ -91,7 +91,7 @@ jobs:
   # ---------------------------------------------------------------
   # Bei einem Release: ZIP frisch aus dem Tag erzeugen und anhängen
   # ---------------------------------------------------------------
-    release-zip:
+  release-zip:
     if: github.event_name == 'release'
     runs-on: ubuntu-latest
     env:
