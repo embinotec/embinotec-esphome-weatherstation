@@ -17,7 +17,9 @@ All notable changes to this project/product will be documented in this file.
 
 ## [0.10.0](https://gitlab.com/embinotec/embinotec-esphome-weatherstation) - 2026-12-03
 
-No significant changes.
+### Added
+
+- Workflows from static path to general path
 
 
 ## [0.9.12](https://gitlab.com/embinotec/embinotec-esphome-weatherstation) - 2026-11-30
