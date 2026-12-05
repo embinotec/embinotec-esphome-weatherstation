@@ -129,7 +129,8 @@ jobs:
 
   pages:
     name: 📃 Pages mit manifest.json aktualisieren
-    needs: release
+    ## Läuft als letzter Schritt: erst wenn Build, Release und bereinigtes ZIP erfolgreich waren
+    needs: [build, release, sanitize-zip]
     ## Pre-Releases (Tag mit "-") landen nicht im manifest für alle Nutzer
     if: ${{ !contains(github.ref_name, '-') }}
     permissions:
