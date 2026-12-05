@@ -1,4 +1,4 @@
-name: Release
+name: release
 
 ## Tag pushen (z. B. v1.0.2), dann läuft alles automatisch:
 ##   Firmware bauen -> Release mit Notes + Firmware anlegen -> bereinigtes ZIP anhängen
@@ -123,7 +123,7 @@ jobs:
     needs: release
     permissions:
       contents: write
-    uses: ./.github/workflows/sanitize.yml
+    uses: ./.github/workflows/release-sanitizer.yml
     with:
       tag: ${{ github.ref_name }}
 
