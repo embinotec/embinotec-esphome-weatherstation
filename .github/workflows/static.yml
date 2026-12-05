@@ -9,7 +9,13 @@ on:
       - "assets/images/**"
       - ".github/workflows/static.yml"
   workflow_dispatch:
-  workflow_call:   # Aufruf aus ci.yml nach einem Release
+  workflow_call:   # Aufruf aus release.yml nach dem Anlegen des Releases
+    inputs:
+      tag:
+        description: "Release-Tag, dessen Firmware veröffentlicht wird (leer = latest)"
+        type: string
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -53,21 +59,29 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           BASE_URL: ${{ steps.pages.outputs.base_url }}
+          INPUT_TAG: ${{ inputs.tag }}
         run: |
           sudo chown -R "$USER" _site
           FILES="firmware.ota.bin firmware.ota.bin.md5 firmware.factory.bin firmware.factory.bin.md5"
           ARGS=()
           for f in $FILES; do ARGS+=(--pattern "$f"); done
 
+          ## Mit Tag (Aufruf aus release.yml) genau dieses Release, sonst das latest-Release
+          TAGARG=()
+          if [ -n "$INPUT_TAG" ]; then TAGARG=("$INPUT_TAG"); fi
+
           mkdir -p fw
-          gh release download --repo "$GITHUB_REPOSITORY" --dir fw "${ARGS[@]}" || true
+          if ! gh release download "${TAGARG[@]}" --repo "$GITHUB_REPOSITORY" --dir fw "${ARGS[@]}"; then
+            echo "::warning::Download der Firmware-Dateien fehlgeschlagen. Assets des Releases:"
+            gh release view "${TAGARG[@]}" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' || true
+          fi
 
           COMPLETE=true
           for f in $FILES; do [ -s "fw/$f" ] || COMPLETE=false; done
 
           if [ "$COMPLETE" = true ]; then
             ## --- manifest.json erzeugen ---
-            TAG=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+            TAG=$(gh release view "${TAGARG[@]}" --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
             MD5=$(cut -d' ' -f1 fw/firmware.ota.bin.md5 | tr -d '[:space:]')
             [ "${#MD5}" = 32 ] || { echo "::error::Ungültige MD5: '$MD5'"; exit 1; }
 

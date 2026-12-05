@@ -18,22 +18,27 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
+env:
+  ## Layout: esphome/<besitzer>/<repo>.yaml. ESPHome baut im Ordner der YAML (<CONFIG_DIR>/.esphome/build/...)
+  MAIN_YAML: esphome/${{ github.repository }}.yaml
+  CONFIG_DIR: esphome/${{ github.repository_owner }}
+
 jobs:
-  
-# -------------------------------------------------------
+
+  # -------------------------------------------------------
   # Job: PlantUML-Diagramme in README.md einbetten
   # -------------------------------------------------------
   puml-markdown:
     name: "📊 Embed PlantUML in README"
-    runs-on: ubuntu-latest        
-    needs: validate               
+    runs-on: ubuntu-latest
+    needs: validate
     permissions:
-      contents: write             
+      contents: write
     steps:
       - name: ⬇️ Checkout
-        uses: actions/checkout@v4 
+        uses: actions/checkout@v4
         with:
-          fetch-depth: 0           
+          fetch-depth: 0
 
       - name: 📊 PlantUML in Markdown einbetten
         uses: alessandro-marcantoni/puml-markdown@v0.1.1
@@ -43,7 +48,7 @@ jobs:
         with:
           commit_message: "docs: update PlantUML diagrams in README [skip ci]"
           file_pattern: "*.md"
-  
+
   validate:
     name: "✅ Validate YAML"
     runs-on: ubuntu-latest
@@ -54,7 +59,7 @@ jobs:
       - name: 📋 ESPHome min_version aus YAML lesen
         id: esphome_min
         run: |
-          MIN=$(grep 'min_version:' esphome/${GITHUB_REPOSITORY} \
+          MIN=$(grep 'min_version:' "$MAIN_YAML" \
             | head -1 \
             | sed 's/.*min_version:\s*//' \
             | tr -d '"'\''[:space:]')
@@ -67,23 +72,16 @@ jobs:
           python-version: "3.15"
 
       - name: 📦 ESPHome installieren
+        env:
+          ESPHOME_VERSION: ${{ github.event.inputs.esphome_version }}
         run: |
-          if [ -n "${{ github.event.inputs.esphome_version }}" ]; then
-            TARGET="esphome==${{ github.event.inputs.esphome_version }}"
+          if [ -n "$ESPHOME_VERSION" ]; then
+            TARGET="esphome==${ESPHOME_VERSION}"
             echo "🔧 Manuell angeforderte Version: $TARGET"
           else
             TARGET="esphome"   # latest
           fi
-          pip install $TARGET
-
-     # - name: 🔢 Versionscheck gegen min_version
-     #   run: |
-     #     INSTALLED=$(pip show esphome | grep ^Version | awk '{print $2}')
-     #     MIN="${{ steps.esphome_min.outputs.version }}"
-     #     echo "Installiert: $INSTALLED  |  min_version: $MIN"
-     #     if [ "$(printf '%s\n' "$MIN" "$INSTALLED" | sort -V | head -n1)" != "$MIN" ]; then
-     #       echo "ESPHome $INSTALLED ist älter als $MIN"; exit 1
-     #     fi
+          pip install "$TARGET"
 
       - name: 🔢 Check ESPHome version
         run: |
@@ -96,7 +94,7 @@ jobs:
 
       - name: 📝 secrets.yaml erzeugen (CI-Dummy)
         run: |
-          cat > esphome/embinotec/secrets.yaml << 'EOF'
+          cat > "$CONFIG_DIR/secrets.yaml" << 'EOF'
           wifi_ssid: "CI_SSID"
           wifi_password: "CI_PASSWORD"
           encryption_key: "dGhpcyBpcyBhIHRlc3Qga2V5IGZvciBDSSBvbmx5ISE="
@@ -105,10 +103,7 @@ jobs:
           EOF
 
       - name: ✅ YAML validieren
-        run: esphome config esphome/${GITHUB_REPOSITORY}.yaml
-
-   
-  
+        run: esphome config "$MAIN_YAML"
 
   compile:
     name: "🔨 Compile Firmware"
@@ -121,7 +116,7 @@ jobs:
       - name: 📋 ESPHome min_version aus YAML lesen
         id: esphome_min
         run: |
-          MIN=$(grep 'min_version:' esphome/${GITHUB_REPOSITORY}.yaml \
+          MIN=$(grep 'min_version:' "$MAIN_YAML" \
             | head -1 \
             | sed 's/.*min_version:\s*//' \
             | tr -d '"'\''[:space:]')
@@ -140,9 +135,11 @@ jobs:
           restore-keys: pip-${{ runner.os }}-esphome-
 
       - name: 📦 ESPHome installieren
+        env:
+          ESPHOME_VERSION: ${{ github.event.inputs.esphome_version }}
         run: |
-          if [ -n "${{ github.event.inputs.esphome_version }}" ]; then
-            pip install esphome==${{ github.event.inputs.esphome_version }}
+          if [ -n "$ESPHOME_VERSION" ]; then
+            pip install "esphome==${ESPHOME_VERSION}"
           else
             pip install esphome
           fi
@@ -151,14 +148,14 @@ jobs:
         uses: actions/cache@v4
         with:
           path: |
-            .esphome
+            ${{ env.CONFIG_DIR }}/.esphome
             ~/.platformio
-          key: esphome-build-${{ runner.os }}-${{ hashFiles('esphome/${GITHUB_REPOSITORY}.yaml') }}
+          key: esphome-build-${{ runner.os }}-${{ hashFiles('esphome/**/*.yaml') }}
           restore-keys: esphome-build-${{ runner.os }}-
 
       - name: 📝 secrets.yaml erzeugen (CI-Dummy)
         run: |
-          cat > esphome/embinotec/secrets.yaml << 'EOF'
+          cat > "$CONFIG_DIR/secrets.yaml" << 'EOF'
           wifi_ssid: "CI_SSID"
           wifi_password: "CI_PASSWORD"
           encryption_key: "dGhpcyBpcyBhIHRlc3Qga2V5IGZvciBDSSBvbmx5ISE="
@@ -167,26 +164,26 @@ jobs:
           EOF
 
       - name: 🔨 Firmware kompilieren
-        run: esphome compile esphome/${GITHUB_REPOSITORY}.yaml
+        run: esphome compile "$MAIN_YAML"
 
       - name: 🔍 Firmware sammeln
         run: |
-           mkdir -p dist
-            for f in firmware.ota.bin firmware.factory.bin; do
-              src=$(find esphome/embinotec/.esphome/build -type f -name "$f" | head -n1)
-              if [ -z "$src" ]; then
-                echo "::error::$f wurde im Build-Ordner nicht gefunden"
-                find esphome/embinotec/.esphome/build -name "firmware*" -type f
-                exit 1
-              fi
-              echo "Gefunden: $src"
-              cp "$src" dist/
-            done
-            ## MD5-Dateien wie im Release-Workflow (nur der Hash, ohne Dateiname)
-            for f in dist/*.bin; do
-              md5sum "$f" | cut -d' ' -f1 > "$f.md5"
-            done
-            ls -l dist
+          mkdir -p dist
+          for f in firmware.ota.bin firmware.factory.bin; do
+            src=$(find "$CONFIG_DIR/.esphome/build" -type f -name "$f" | head -n1)
+            if [ -z "$src" ]; then
+              echo "::error::$f wurde im Build-Ordner nicht gefunden"
+              find "$CONFIG_DIR/.esphome/build" -name "firmware*" -type f
+              exit 1
+            fi
+            echo "Gefunden: $src"
+            cp "$src" dist/
+          done
+          ## MD5-Dateien wie im Release-Workflow (nur der Hash, ohne Dateiname)
+          for f in dist/*.bin; do
+            md5sum "$f" | cut -d' ' -f1 > "$f.md5"
+          done
+          ls -l dist
 
       - name: 📦 Firmware als Artefakt speichern
         uses: actions/upload-artifact@v4
