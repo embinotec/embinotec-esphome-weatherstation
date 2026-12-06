@@ -70,6 +70,7 @@ jobs:
             fi
             cp "$src" dist/
           done
+          ## MD5-Dateien erzeugen, damit Home Assistant die OTA-Updates prüfen kann
           for f in dist/*.bin; do
             md5sum "$f" | cut -d' ' -f1 > "$f.md5"
           done
@@ -115,7 +116,7 @@ jobs:
       - name: 🚀 Release mit Firmware erstellen
         run: |
           PRE=""
-          case "$TAG" in *-*) PRE="--prerelease" ;; esac   # z. B. v1.2.0-rc1
+          case "$TAG" in *-*) PRE="--prerelease" ;; esac   ## z. B. v1.2.0-rc1
           gh release create "$TAG" --verify-tag --title "$TAG" --notes-file notes.md $PRE dist/*
 
   sanitize-zip:
@@ -123,7 +124,7 @@ jobs:
     needs: release
     permissions:
       contents: write
-    uses: ./.github/workflows/release-sanitizer.yml
+    uses: ${{ github.repository }}/.github/workflows/release-sanitizer.yml@master
     with:
       tag: ${{ github.ref_name }}
 
@@ -137,6 +138,6 @@ jobs:
       contents: read
       pages: write
       id-token: write
-    uses: ./.github/workflows/static.yml
+    uses: ${{ github.repository }}/.github/workflows/static.yml
     with:
       tag: ${{ github.ref_name }}
