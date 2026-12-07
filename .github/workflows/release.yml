@@ -138,6 +138,6 @@ jobs:
       contents: read
       pages: write
       id-token: write
-    uses: ${{ github.repository }}/.github/workflows/static.yml
+    uses: ${{ github.repository }}/.github/workflows/static.yml@master
     with:
       tag: ${{ github.ref_name }}

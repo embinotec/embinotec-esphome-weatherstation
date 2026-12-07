@@ -60,6 +60,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BASE_URL: ${{ steps.pages.outputs.base_url }}
           INPUT_TAG: ${{ inputs.tag }}
+        needs: compile
         run: |
           sudo chown -R "$USER" _site
           FILES="firmware.ota.bin firmware.ota.bin.md5 firmware.factory.bin firmware.factory.bin.md5"
