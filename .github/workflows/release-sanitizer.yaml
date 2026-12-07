@@ -1,5 +1,5 @@
 name: Sanitize
-version: 1.0
+
 
 on:
   push:
