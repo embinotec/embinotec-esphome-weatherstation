@@ -1,6 +1,5 @@
 name: Sanitize
 
-
 on:
   push:
     branches: ["master"]

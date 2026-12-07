@@ -48,6 +48,7 @@ jobs:
 
       - name: 📝 secrets.yaml erzeugen (CI-Dummy)
         run: |
+          cat $CONFIG_DIR
           cat > "$CONFIG_DIR/secrets.yaml" << 'EOF'
           wifi_ssid: "CI_SSID"
           wifi_password: "CI_PASSWORD"
