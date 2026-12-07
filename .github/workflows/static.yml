@@ -60,10 +60,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BASE_URL: ${{ steps.pages.outputs.base_url }}
           INPUT_TAG: ${{ inputs.tag }}
-        needs: compile
         run: |
           sudo chown -R "$USER" _site
-          FILES="firmware.ota.bin firmware.ota.bin.md5 firmware.factory.bin firmware.factory.bin.md5"
+          TAGARG=()
+          if [ -n "$INPUT_TAG" ]; then TAGARG=("$INPUT_TAG"); fi
+
+          TAG=$(gh release view "${TAGARG[@]}" --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          FILES="firmware-${TAG}.ota.bin firmware-${TAG}.ota.bin.md5 firmware-${TAG}.factory.bin firmware-${TAG}.factory.bin.md5"
           ARGS=()
           for f in $FILES; do ARGS+=(--pattern "$f"); done
 
@@ -83,7 +86,7 @@ jobs:
           if [ "$COMPLETE" = true ]; then
             ## --- manifest.json erzeugen ---
             TAG=$(gh release view "${TAGARG[@]}" --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
-            MD5=$(cut -d' ' -f1 fw/firmware.ota.bin.md5 | tr -d '[:space:]')
+            MD5=$(cut -d' ' -f1 "fw/firmware-${TAG}.ota.bin.md5" | tr -d '[:space:]')
             [ "${#MD5}" = 32 ] || { echo "::error::Ungültige MD5: '$MD5'"; exit 1; }
 
             jq -n \
