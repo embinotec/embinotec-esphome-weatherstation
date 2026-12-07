@@ -168,7 +168,10 @@ jobs:
         run: esphome compile "$MAIN_YAML"
 
       - name: 🔍 Firmware sammeln
+        env:
+          TAG: ${{ github.event.release.tag_name }}
         run: |
+          [ -n "$TAG" ] || { echo "::error::TAG ist leer"; exit 1; }
           mkdir -p dist
           for f in firmware.ota.bin firmware.factory.bin; do
             src=$(find "$CONFIG_DIR/.esphome/build" -type f -name "$f" | head -n1)
@@ -178,9 +181,11 @@ jobs:
               exit 1
             fi
             echo "Gefunden: $src"
-            cp "$src" dist/
+            ## firmware.ota.bin -> firmware-<TAG>.ota.bin
+            kind="${f#firmware.}"
+            cp "$src" "dist/firmware-${TAG}.${kind}"
           done
-          ## MD5-Dateien wie im Release-Workflow (nur der Hash, ohne Dateiname)
+          ## MD5-Dateien (nur der Hash, ohne Dateiname)
           for f in dist/*.bin; do
             md5sum "$f" | cut -d' ' -f1 > "$f.md5"
           done
