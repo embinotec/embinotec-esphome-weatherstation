@@ -5,8 +5,6 @@ on:
     branches: ["master"]
     paths-ignore:
       - "sanitized/**"
-  release:
-    types: [published]
   workflow_call:   # Aufruf aus release.yml
     inputs:
       tag:
@@ -88,13 +86,13 @@ jobs:
           fi
 
   # ---------------------------------------------------------------
-  # Bei einem Release (oder Aufruf aus release.yml): ZIP frisch aus dem Tag erzeugen und anhängen
+  # Beim Aufruf aus release.yml: ZIP frisch aus dem Tag erzeugen und anhängen
   # ---------------------------------------------------------------
   release-zip:
-    if: github.event_name == 'release' || inputs.tag != ''
+    if: inputs.tag != ''
     runs-on: ubuntu-latest
     env:
-      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+      TAG: ${{ inputs.tag }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4

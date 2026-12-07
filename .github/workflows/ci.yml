@@ -165,13 +165,12 @@ jobs:
           EOF
 
       - name: 🔨 Firmware kompilieren
-        run: esphome compile "$MAIN_YAML"
+        run: esphome -s firmware_version "dev-${GITHUB_SHA::7}" compile "$MAIN_YAML"
 
       - name: 🔍 Firmware sammeln
-        env:
-          TAG: ${{ github.event.release.tag_name }}
         run: |
-          [ -n "$TAG" ] || { echo "::error::TAG ist leer"; exit 1; }
+          ## CI läuft nie auf einem Release-Tag, deshalb Kennung aus dem Commit
+          TAG="dev-${GITHUB_SHA::7}"
           mkdir -p dist
           for f in firmware.ota.bin firmware.factory.bin; do
             src=$(find "$CONFIG_DIR/.esphome/build" -type f -name "$f" | head -n1)
