@@ -1,3 +1,4 @@
+## release.yml - Release-Workflow für embinotec-esphome projects
 name: release
 
 ## Tag pushen (z. B. v1.0.2), dann läuft alles automatisch:
@@ -124,7 +125,7 @@ jobs:
     needs: release
     permissions:
       contents: write
-    uses: ${{ github.repository }}/.github/workflows/release-sanitizer.yml@master
+    uses: .github/workflows/release-sanitizer.yml@master
     with:
       tag: ${{ github.ref_name }}
 
@@ -138,6 +139,6 @@ jobs:
       contents: read
       pages: write
       id-token: write
-    uses: ${{ github.repository }}/.github/workflows/static.yml@master
+    uses: .github/workflows/static.yml@master
     with:
       tag: ${{ github.ref_name }}
