@@ -22,6 +22,10 @@ permissions:
   pages: write
   id-token: write
 
+env:
+  ## Layout: esphome/<besitzer>/<repo>.yaml (wie in release.yml)
+  MAIN_YAML: esphome/${{ github.repository }}.yaml
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -53,8 +57,8 @@ jobs:
           destination: ./_site
 
       ## Firmware und manifest.json kommen beide in _site/firmware/ (= .../firmware/ auf Pages).
-      ## Die manifest.json wird hier aus dem latest-Release erzeugt: Version = Tag, MD5 = Inhalt
-      ## der firmware-<TAG>.ota.bin.md5. Im Release müssen also nur die vier Firmware-Dateien liegen.
+      ## Release-Dateien: firmware-<TAG>.ota.bin / .factory.bin plus je eine .md5.
+      ## Name und Chip der manifest.json stammen aus der MAIN_YAML des Release-Tags.
       - name: 📦 Firmware des "latest"-Releases ergänzen
         env:
           GH_TOKEN: ${{ github.token }}
@@ -62,41 +66,102 @@ jobs:
           INPUT_TAG: ${{ inputs.tag }}
         run: |
           sudo chown -R "$USER" _site
+
           ## Mit Tag (Aufruf aus release.yml) genau dieses Release, sonst das latest-Release
           TAGARG=()
           if [ -n "$INPUT_TAG" ]; then TAGARG=("$INPUT_TAG"); fi
 
-          TAG=$(gh release view "${TAGARG[@]}" --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
-          FILES="firmware-${TAG}.ota.bin firmware-${TAG}.ota.bin.md5 firmware-${TAG}.factory.bin firmware-${TAG}.factory.bin.md5"
-          ARGS=()
-          for f in $FILES; do ARGS+=(--pattern "$f"); done
+          TAG=$(gh release view "${TAGARG[@]}" --repo "$GITHUB_REPOSITORY" \
+                  --json tagName --jq .tagName 2>/dev/null || true)
 
-          mkdir -p fw
-          if ! gh release download "${TAGARG[@]}" --repo "$GITHUB_REPOSITORY" --dir fw "${ARGS[@]}"; then
-            echo "::warning::Download der Firmware-Dateien fehlgeschlagen. Assets des Releases:"
-            gh release view "${TAGARG[@]}" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' || true
+          COMPLETE=false
+          if [ -n "$TAG" ]; then
+            FILES="firmware-${TAG}.ota.bin firmware-${TAG}.ota.bin.md5 firmware-${TAG}.factory.bin firmware-${TAG}.factory.bin.md5"
+            ARGS=()
+            for f in $FILES; do ARGS+=(--pattern "$f"); done
+
+            mkdir -p fw
+            if ! gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir fw "${ARGS[@]}"; then
+              echo "::warning::Download der Firmware-Dateien fehlgeschlagen. Assets des Releases:"
+              gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' || true
+            fi
+
+            COMPLETE=true
+            for f in $FILES; do [ -s "fw/$f" ] || COMPLETE=false; done
           fi
 
-          COMPLETE=true
-          for f in $FILES; do [ -s "fw/$f" ] || COMPLETE=false; done
-
           if [ "$COMPLETE" = true ]; then
+            ## --- MAIN_YAML des Tags holen (Fallback: Stand des Checkouts) ---
+            git fetch --tags --force --quiet || true
+            git show "${TAG}:${MAIN_YAML}" > main.yaml 2>/dev/null || cp "$MAIN_YAML" main.yaml
+
+            ## --- Name und Chip aus der YAML lesen ---
+            python3 -c "import yaml" 2>/dev/null || pip install --quiet pyyaml
+            mapfile -t META < <(python3 - main.yaml "${GITHUB_REPOSITORY#*/}" <<'PY'
+          import re, sys, yaml
+
+          class Loader(yaml.SafeLoader):
+              pass
+
+          # !secret, !lambda, !include usw. ignorieren
+          Loader.add_multi_constructor("!", lambda loader, suffix, node: None)
+
+          with open(sys.argv[1], encoding="utf-8") as fh:
+              cfg = yaml.load(fh, Loader=Loader) or {}
+
+          subs = cfg.get("substitutions") or {}
+
+          def resolve(value):
+              if not isinstance(value, str):
+                  return value
+              for _ in range(5):
+                  new = re.sub(r"\$\{?(\w+)\}?",
+                               lambda m: str(subs.get(m.group(1), m.group(0))), value)
+                  if new == value:
+                      break
+                  value = new
+              return value
+
+          esph = cfg.get("esphome") or {}
+          name = resolve(esph.get("friendly_name") or esph.get("name") or "")
+          if not name or "$" in name:
+              name = sys.argv[2]
+
+          def chip_family():
+              if "esp8266" in cfg:
+                  return "ESP8266"
+              esp32 = cfg.get("esp32") or {}
+              s = str(resolve(esp32.get("variant") or esp32.get("board") or "")).lower()
+              m = re.search(r"(c2|c3|c5|c6|h2|p4|s2|s3)", s.replace("esp32", ""))
+              return "ESP32-" + m.group(1).upper() if m else "ESP32"
+
+          print(name)
+          print(chip_family())
+          PY
+            )
+            NAME="${META[0]}"
+            CHIP="${META[1]}"
+            [ -n "$NAME" ] && [ -n "$CHIP" ] || { echo "::error::Name/Chip nicht aus $MAIN_YAML ermittelbar"; exit 1; }
+            echo "Name: $NAME | Chip: $CHIP"
+
             ## --- manifest.json erzeugen ---
             MD5=$(cut -d' ' -f1 "fw/firmware-${TAG}.ota.bin.md5" | tr -d '[:space:]')
             [ "${#MD5}" = 32 ] || { echo "::error::Ungültige MD5: '$MD5'"; exit 1; }
 
             jq -n \
+              --arg name "$NAME" \
+              --arg chip "$CHIP" \
               --arg v "$TAG" \
-              --arg path "firmware-${TAG}.ota.bin" \
               --arg md5 "$MD5" \
+              --arg path "firmware-${TAG}.ota.bin" \
               --arg url "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}" \
               '{
-                name: "embinotec Weatherstation",
+                name: $name,
                 version: $v,
                 home_assistant_domain: "esphome",
                 new_install_prompt_erase: false,
                 builds: [{
-                  chipFamily: "ESP32-C6",
+                  chipFamily: $chip,
                   ota: {
                     path: $path,
                     md5: $md5,
@@ -107,6 +172,14 @@ jobs:
               }' > fw/manifest.json
             jq -e . fw/manifest.json > /dev/null
             cat fw/manifest.json
+
+            ## --- Version im Tag gegen firmware_version in der YAML prüfen ---
+            YAML_VERSION=$(grep -m1 'firmware_version:' main.yaml \
+              | sed 's/.*firmware_version:[[:space:]]*//' \
+              | tr -d '"'\''[:space:]' || true)
+            if [ "$YAML_VERSION" != "$TAG" ]; then
+              echo "::warning::firmware_version in der YAML ('${YAML_VERSION}') passt nicht zum Tag '${TAG}'. Home Assistant meldet sonst dauerhaft ein Update."
+            fi
 
             mkdir -p _site/firmware
             cp fw/* _site/firmware/
