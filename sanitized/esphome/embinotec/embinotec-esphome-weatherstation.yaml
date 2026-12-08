@@ -34,7 +34,7 @@ substitutions:
   devicename: "embinotec-weatherstation"
   friendly_devicename: "Embinotec WeatherStation"
   device_description: "WeatherStation with 8 sensors."
-  firmware_version: "v1.0.0"
+  firmware_version: "v0.11.5"
   hardware_version: "rev1.4"
 
 ## ------ ESPHome HEADER -------
