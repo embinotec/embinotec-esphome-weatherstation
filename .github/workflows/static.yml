@@ -54,7 +54,7 @@ jobs:
 
       ## Firmware und manifest.json kommen beide in _site/firmware/ (= .../firmware/ auf Pages).
       ## Die manifest.json wird hier aus dem latest-Release erzeugt: Version = Tag, MD5 = Inhalt
-      ## der firmware.ota.bin.md5. Im Release müssen also nur die vier Firmware-Dateien liegen.
+      ## der firmware-<TAG>.ota.bin.md5. Im Release müssen also nur die vier Firmware-Dateien liegen.
       - name: 📦 Firmware des "latest"-Releases ergänzen
         env:
           GH_TOKEN: ${{ github.token }}
@@ -62,6 +62,7 @@ jobs:
           INPUT_TAG: ${{ inputs.tag }}
         run: |
           sudo chown -R "$USER" _site
+          ## Mit Tag (Aufruf aus release.yml) genau dieses Release, sonst das latest-Release
           TAGARG=()
           if [ -n "$INPUT_TAG" ]; then TAGARG=("$INPUT_TAG"); fi
 
@@ -69,10 +70,6 @@ jobs:
           FILES="firmware-${TAG}.ota.bin firmware-${TAG}.ota.bin.md5 firmware-${TAG}.factory.bin firmware-${TAG}.factory.bin.md5"
           ARGS=()
           for f in $FILES; do ARGS+=(--pattern "$f"); done
-
-          ## Mit Tag (Aufruf aus release.yml) genau dieses Release, sonst das latest-Release
-          TAGARG=()
-          if [ -n "$INPUT_TAG" ]; then TAGARG=("$INPUT_TAG"); fi
 
           mkdir -p fw
           if ! gh release download "${TAGARG[@]}" --repo "$GITHUB_REPOSITORY" --dir fw "${ARGS[@]}"; then
@@ -85,12 +82,12 @@ jobs:
 
           if [ "$COMPLETE" = true ]; then
             ## --- manifest.json erzeugen ---
-            TAG=$(gh release view "${TAGARG[@]}" --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
             MD5=$(cut -d' ' -f1 "fw/firmware-${TAG}.ota.bin.md5" | tr -d '[:space:]')
             [ "${#MD5}" = 32 ] || { echo "::error::Ungültige MD5: '$MD5'"; exit 1; }
 
             jq -n \
               --arg v "$TAG" \
+              --arg path "firmware-${TAG}.ota.bin" \
               --arg md5 "$MD5" \
               --arg url "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}" \
               '{
@@ -101,7 +98,7 @@ jobs:
                 builds: [{
                   chipFamily: "ESP32-C6",
                   ota: {
-                    path: "firmware.ota.bin",
+                    path: $path,
                     md5: $md5,
                     summary: ("Release " + $v),
                     release_url: $url
@@ -111,18 +108,10 @@ jobs:
             jq -e . fw/manifest.json > /dev/null
             cat fw/manifest.json
 
-            ## --- Version im Tag gegen firmware_version in der YAML prüfen ---
-            git fetch --tags --force --quiet || true
-            YAML_VERSION=$(git show "${TAG}:esphome/${GITHUB_REPOSITORY}.yaml" 2>/dev/null \
-              | grep -m1 'firmware_version:' \
-              | sed 's/.*firmware_version:[[:space:]]*//' \
-              | tr -d '"'\''[:space:]' || true)
-            if [ "$YAML_VERSION" != "$TAG" ]; then
-              echo "::warning::firmware_version in der YAML ('${YAML_VERSION}') passt nicht zum Tag '${TAG}'. Home Assistant meldet sonst dauerhaft ein Update."
-            fi
-
             mkdir -p _site/firmware
             cp fw/* _site/firmware/
+            ## Zusätzlich ohne Tag: feste URLs für pages/index.md und den OTA-Button in der YAML
+            for f in $FILES; do cp "fw/$f" "_site/firmware/${f/-${TAG}/}"; done
             ls -l _site/firmware
           else
             ## Eine bereits veröffentlichte Firmware nie durch "nichts" ersetzen

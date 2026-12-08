@@ -1,8 +1,12 @@
 name: Release (Changelog)
 
 on:
-  release:
-    types: [published]
+  workflow_call:   # Aufruf aus release.yml
+    inputs:
+      tag:
+        description: "Release-Tag, für den das Changelog erzeugt wird"
+        type: string
+        required: true
 
 permissions:
   contents: write
@@ -11,7 +15,7 @@ jobs:
   changelog:
     runs-on: ubuntu-latest
     env:
-      TAG: ${{ github.event.release.tag_name }}
+      TAG: ${{ inputs.tag }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
